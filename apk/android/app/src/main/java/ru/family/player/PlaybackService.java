@@ -162,6 +162,8 @@ public class PlaybackService extends MediaBrowserServiceCompat {
     @Override
     public void onDestroy() {
         running = null;
+        main.removeCallbacks(releaseAwake);
+        holdAwake(false);
         if (session != null) { session.setActive(false); session.release(); }
         super.onDestroy();
     }
@@ -171,7 +173,44 @@ public class PlaybackService extends MediaBrowserServiceCompat {
 
     // ---------- уведомление и сессия ----------
 
+    // ---------- не даём телефону «уснуть» посреди песни ----------
+    // С выключенным экраном Android усыпляет процессор и Wi-Fi в паузах между кусками загрузки,
+    // поток трека обрывается и музыка замолкает. Пока играем — держим их бодрыми.
+    private android.os.PowerManager.WakeLock cpuLock;
+    private android.net.wifi.WifiManager.WifiLock wifiLock;
+
+    @SuppressWarnings("deprecation")
+    private void holdAwake(boolean on) {
+        try {
+            if (cpuLock == null) {
+                cpuLock = ((android.os.PowerManager) getSystemService(POWER_SERVICE))
+                    .newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "Meowsic:play");
+                cpuLock.setReferenceCounted(false);
+            }
+            if (wifiLock == null) {
+                android.net.wifi.WifiManager wm = (android.net.wifi.WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE);
+                if (wm != null) {
+                    // как у обычных музыкальных плееров (ExoPlayer): Wi-Fi не отключается, но и не «разгоняется»
+                    wifiLock = wm.createWifiLock(android.net.wifi.WifiManager.WIFI_MODE_FULL_HIGH_PERF, "Meowsic:play");
+                    wifiLock.setReferenceCounted(false);
+                }
+            }
+            if (on) {
+                cpuLock.acquire(6 * 60 * 60 * 1000L);   // страховка: не дольше 6 часов подряд
+                if (wifiLock != null) wifiLock.acquire();
+            } else {
+                if (cpuLock.isHeld()) cpuLock.release();
+                if (wifiLock != null && wifiLock.isHeld()) wifiLock.release();
+            }
+        } catch (Exception ignored) { }
+    }
+
+    /** Пауза: отпускаем не сразу — между треками плеер на мгновение «останавливается». */
+    private final Runnable releaseAwake = () -> holdAwake(false);
+
     private void refresh() {
+        main.removeCallbacks(releaseAwake);
+        if (playing) holdAwake(true); else main.postDelayed(releaseAwake, 2 * 60 * 1000);
         if (coverUrl != null && !coverUrl.equals(loadedCover)) loadCover(coverUrl);
         session.setMetadata(new MediaMetadataCompat.Builder()
             .putString(MediaMetadataCompat.METADATA_KEY_TITLE, title)

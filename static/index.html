@@ -430,7 +430,13 @@
       <div class="chips" id="eqPresets"></div>
       <div class="eqb" id="eqBands"></div>
     </div>
-    <div class="ta" style="text-align:center;margin-top:22px">Meowsic · версия 1.12</div>
+    <div class="card hidden" id="bgCard">
+      <div class="eq-head">
+        <div><div class="tt">Играть с выключенным экраном</div><div class="ta" id="bgNote">Разреши работу в фоне, чтобы телефон не глушил музыку</div></div>
+        <button class="chip" id="bgBtn">Разрешить</button>
+      </div>
+    </div>
+    <div class="ta" style="text-align:center;margin-top:22px">Meowsic · версия 1.13</div>
   </div>
 </div>
 
@@ -708,7 +714,13 @@ function setSrc(url) {
     audio.src = url;
   }
 }
-audio.addEventListener("play", () => { if (eqCtx && eqCtx.state !== "running") eqCtx.resume().catch(() => {}); });
+audio.addEventListener("play", () => { clearTimeout(eqSleep); if (eqCtx && eqCtx.state !== "running") eqCtx.resume().catch(() => {}); });
+/* На паузе эквалайзер усыпляем: иначе он гоняет «тишину» в динамик и ест батарею */
+let eqSleep;
+audio.addEventListener("pause", () => {
+  clearTimeout(eqSleep);
+  eqSleep = setTimeout(() => { if (audio.paused && eqCtx && eqCtx.state === "running") eqCtx.suspend().catch(() => {}); }, 5000);
+});
 
 /* Звук застрял (сменили наушники, телефон «уснул» и т.п.): сначала мягко, потом перезагрузкой с того же места */
 let kickBusy = false;
@@ -728,10 +740,49 @@ async function audioKick(hard) {
     await audio.play().catch(() => {});
   } finally { kickBusy = false; }
 }
+/* Поток трека оборвался (экран был выключен, сеть уснула): берём свежую ссылку и продолжаем с того же места */
+let reloading = false;
+async function reloadCurrent(play = true) {
+  if (reloading || !cur || vkOn) return;
+  reloading = true;
+  const t = cur, my = playToken, at = audio.currentTime || 0;
+  try {
+    let url;
+    if (t.mod) url = t._wav;
+    else if (t.local) url = t.url;
+    else if (t.vk) { const old = t.url; if (t.key) t.url = ""; const u = (await vkUrl(t).catch(() => "")) || (t.url = old); t._mp3 = true; url = u && vkMp3(u); }   // mp3 — его можно мотать
+    else url = (await api("/stream/" + encodeURIComponent(t.id))).url;
+    if (!url || my !== playToken) return;
+    setSrc(url);
+    await new Promise(r => { audio.addEventListener("loadedmetadata", r, { once: true }); setTimeout(r, 10000); });
+    if (my !== playToken) return;
+    try { if (at > 1) audio.currentTime = at; } catch (e) {}
+    if (play) await audio.play().catch(() => {});
+  } catch (e) { onAuthErr(e); }
+  finally { reloading = false; }
+}
+/* «Играть»: если поток мёртвый — сразу перезагрузка; если не пошёл за 3 с — тоже */
+function resumePlay() {
+  if (!cur) return;
+  if (audio.error || !audio.getAttribute("src") || audio.networkState === 3) return reloadCurrent();
+  const t0 = audio.currentTime;
+  audio.play().catch(() => reloadCurrent());
+  setTimeout(() => { if (!audio.paused && audio.currentTime === t0 && !reloading) reloadCurrent(); }, 3000);
+}
+audio.addEventListener("error", () => {
+  if (!cur || cur.vk && !cur._mp3) return;   // для ВК сначала пробуем mp3 (ниже)
+  if (cur._reloaded && Date.now() - cur._reloaded < 20000) return;   // уже пробовали — дальше решит обработчик ниже
+  if (audio.currentTime > 1) { cur._reloaded = Date.now(); reloadCurrent(); }
+});
+
 /* Сторож: «играет», данные есть, а время стоит — значит звук застрял */
 (() => {
-  let last = -1, still = 0, tries = 0;
+  let last = -1, still = 0, tries = 0, starved = 0;
   setInterval(() => {
+    // играет, но данных нет уже ~12 с — загрузка оборвалась, перезагружаем с того же места
+    if (!audio.paused && !audio.ended && !audio.seeking && audio.readyState < 3 && audio.getAttribute("src")) {
+      if (++starved >= 6) { starved = 0; reloadCurrent(); }
+    } else starved = 0;
     if (audio.paused || audio.ended || audio.seeking || audio.readyState < 3) { still = 0; last = audio.currentTime; return; }
     if (audio.currentTime !== last) { last = audio.currentTime; still = 0; tries = 0; return; }
     if (++still >= 3 && tries < 2) { still = 0; audioKick(tries++ > 0); }   // ~6 с тишины: сначала мягко, потом жёстко
@@ -1378,7 +1429,7 @@ async function playVk(t, my) {
 }
 /* поток не пошёл: для ВК пробуем mp3, потом пропускаем трек */
 audio.addEventListener("error", () => {
-  if (!cur || !cur.vk || !audio.getAttribute("src")) return;
+  if (!cur || !cur.vk || !audio.getAttribute("src") || reloading) return;   // reloading — уже перезагружаем с места
   if (!cur._mp3 && /index\.m3u8/.test(cur.url)) { cur._mp3 = true; setSrc(vkMp3(cur.url)); audio.play().catch(() => {}); return; }
   toast("Трек ВК не воспроизводится, пропускаю"); next();
 });
@@ -1406,7 +1457,7 @@ function prev() {
 }
 function togglePlay() {
   if (vkOn) return vkCtl(vk && vk.playing ? "pause" : "play");
-  if (!cur) return; audio.paused ? audio.play() : audio.pause();
+  if (!cur) return; audio.paused ? resumePlay() : audio.pause();
 }
 function stop() { playToken++; audio.pause(); audio.removeAttribute("src"); queue = []; pos = -1; cur = null; source = null; renderNow(); }
 
@@ -1568,7 +1619,27 @@ function nativePlugin(name, methods) {
   methods.forEach(m => p[m] = (opts) => C.nativePromise(name, m, opts || {}));
   return p;
 }
-var MediaBg = nativePlugin("MediaBg", ["update", "stop", "proxy", "simulate"]);
+var MediaBg = nativePlugin("MediaBg", ["update", "stop", "proxy", "simulate", "battery", "askBattery"]);
+/* Экономия батареи (особенно Xiaomi, Huawei, Samsung) глушит музыку с выключенным экраном */
+async function bgCheck() {
+  if (!MediaBg) return;
+  try {
+    const { free } = await MediaBg.battery();
+    $("#bgCard").classList.toggle("hidden", free);
+    return free;
+  } catch (e) { return true; }
+}
+if (MediaBg) {
+  $("#bgBtn").onclick = () => MediaBg.askBattery().catch(() => {});
+  bgCheck();
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) bgCheck(); });
+  // один раз, при первом запуске музыки, сами спрашиваем разрешение
+  audio.addEventListener("playing", async () => {
+    if (localStorage.getItem("bgAsked")) return;
+    localStorage.setItem("bgAsked", "1");
+    if (!(await bgCheck())) MediaBg.askBattery().catch(() => {});
+  }, { once: true });
+}
 var LocalMusic = nativePlugin("LocalMusic", ["list", "download", "pickModFolder", "listMods", "readMod", "forgetModFolders"]);
 document.body.classList.toggle("nolocal", !LocalMusic);
 eqProxyBase();
@@ -1636,7 +1707,7 @@ function bgSync() {
 if (MediaBg) {
   MediaBg.addListener("action", ({ action }) => {
     if (action.startsWith("car:")) carPlay(action.slice(4));
-    else if (action === "play") { if (cur) audio.play(); else carPlay(carItems()[0] && carItems()[0].id); }
+    else if (action === "play") { if (cur) resumePlay(); else carPlay(carItems()[0] && carItems()[0].id); }
     else if (action === "pause" || action === "noisy") audio.pause();   // noisy — наушники отключили
     else if (action === "route") audioKick();                           // наушники подключили
     else if (action === "next") next();
@@ -1670,7 +1741,7 @@ async function carPlay(id) {
 }
 
 if ("mediaSession" in navigator) {
-  navigator.mediaSession.setActionHandler("play", () => audio.play());
+  navigator.mediaSession.setActionHandler("play", () => resumePlay());
   navigator.mediaSession.setActionHandler("pause", () => audio.pause());
   navigator.mediaSession.setActionHandler("nexttrack", next);
   navigator.mediaSession.setActionHandler("previoustrack", prev);

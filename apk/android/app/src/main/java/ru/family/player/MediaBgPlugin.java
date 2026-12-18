@@ -52,6 +52,35 @@ public class MediaBgPlugin extends Plugin {
         }, h);
     }
 
+    /** Снята ли с приложения экономия батареи (иначе прошивка может глушить музыку в фоне). */
+    @PluginMethod
+    public void battery(PluginCall call) {
+        JSObject r = new JSObject();
+        boolean free = true;
+        if (android.os.Build.VERSION.SDK_INT >= 23) {
+            android.os.PowerManager pm = (android.os.PowerManager) getContext().getSystemService(android.content.Context.POWER_SERVICE);
+            free = pm == null || pm.isIgnoringBatteryOptimizations(getContext().getPackageName());
+        }
+        r.put("free", free);
+        call.resolve(r);
+    }
+
+    /** Системный вопрос «Разрешить работу в фоне?», а если прошивка его не даёт — список настроек батареи. */
+    @PluginMethod
+    public void askBattery(PluginCall call) {
+        android.content.Context ctx = getContext();
+        try {
+            android.content.Intent i = new android.content.Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                android.net.Uri.parse("package:" + ctx.getPackageName()));
+            getActivity().startActivity(i);
+        } catch (Exception e) {
+            try {
+                getActivity().startActivity(new android.content.Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
+            } catch (Exception ignored) { }
+        }
+        call.resolve();
+    }
+
     /** Для проверки в эмуляторе: изобразить событие наушников. */
     @PluginMethod
     public void simulate(PluginCall call) {

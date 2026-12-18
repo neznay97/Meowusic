@@ -1,0 +1,29 @@
+# готовые сборки — выкладываются в Releases, а не в код
+*.apk
+*.aab
+*.keystore
+*.jks
+
+# зависимости и сборка
+node_modules/
+apk/www/
+apk/android/.gradle/
+apk/android/build/
+apk/android/app/build/
+apk/android/capacitor-cordova-android-plugins/
+apk/android/app/src/main/assets/public/
+apk/android/app/src/main/assets/capacitor.config.json
+apk/android/app/src/main/assets/capacitor.plugins.json
+apk/android/local.properties
+apk/android/.idea/
+*.iml
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# личное и служебное
+.claude/
+.env
+*.log

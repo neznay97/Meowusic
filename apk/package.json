@@ -1,0 +1,15 @@
+{
+  "name": "family-player",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "sync": "node -e \"require('fs').cpSync('../static','www',{recursive:true})\" && cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^7.0.0",
+    "@capacitor/core": "^7.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^7.0.0"
+  }
+}

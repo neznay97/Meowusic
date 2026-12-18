@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Кот в наушниках: передний слой адаптивной иконки (ужат в безопасную зону) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <group android:pivotX="54" android:pivotY="50" android:scaleX="0.7" android:scaleY="0.7" android:translateY="2">
+        <path android:fillColor="#18181B"
+            android:pathData="M33,52 L35,29 L49,39 Q54,37.5 59,39 L73,29 L75,52 Q77,60 73,68 Q66,79 54,79 Q42,79 35,68 Q31,60 33,52 Z"/>
+        <path android:fillColor="#FF8FA3"
+            android:pathData="M38.5,35.5 L46.5,41 L39.5,45 Z M69.5,35.5 L61.5,41 L68.5,45 Z"/>
+        <path android:strokeColor="#F4F4F5" android:strokeWidth="5" android:strokeLineCap="round"
+            android:pathData="M30,58 A24,24 0 0,1 78,58"/>
+        <path android:fillColor="#FFB347"
+            android:pathData="M28,50 h2 a5,5 0 0 1 5,5 v10 a5,5 0 0 1 -5,5 h-2 a5,5 0 0 1 -5,-5 v-10 a5,5 0 0 1 5,-5 z M78,50 h2 a5,5 0 0 1 5,5 v10 a5,5 0 0 1 -5,5 h-2 a5,5 0 0 1 -5,-5 v-10 a5,5 0 0 1 5,-5 z"/>
+        <path android:fillColor="#E8902F"
+            android:pathData="M29,53 a2,2 0 0 1 2,2 v10 a2,2 0 0 1 -4,0 v-10 a2,2 0 0 1 2,-2 z M79,53 a2,2 0 0 1 2,2 v10 a2,2 0 0 1 -4,0 v-10 a2,2 0 0 1 2,-2 z"/>
+        <path android:strokeColor="#F4F4F5" android:strokeWidth="3" android:strokeLineCap="round"
+            android:pathData="M42,59 Q46,54.5 50,59 M58,59 Q62,54.5 66,59"/>
+        <path android:fillColor="#FF5F6D" android:fillAlpha="0.7"
+            android:pathData="M38,66 a3,3 0 1 0 6,0 a3,3 0 1 0 -6,0 z M64,66 a3,3 0 1 0 6,0 a3,3 0 1 0 -6,0 z"/>
+        <path android:fillColor="#FF8FA3" android:pathData="M51.5,63.5 L56.5,63.5 L54,66.5 Z"/>
+        <path android:strokeColor="#F4F4F5" android:strokeWidth="1.8" android:strokeLineCap="round"
+            android:pathData="M54,66.5 Q52,70 49.5,68.5 M54,66.5 Q56,70 58.5,68.5"/>
+        <path android:fillColor="#FFFFFF"
+            android:pathData="M77,22 L86,19.5 L86,31 A3.2,2.6 -20 1,1 83.6,28.6 L83.6,24.2 L79.4,25.4 L79.4,33.5 A3.2,2.6 -20 1,1 77,31.1 Z"/>
+    </group>
+</vector>

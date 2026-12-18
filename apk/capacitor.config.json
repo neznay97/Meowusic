@@ -1,0 +1,12 @@
+{
+  "appId": "ru.family.player",
+  "appName": "Meowsic",
+  "webDir": "www",
+  "android": {
+    "backgroundColor": "#09090b",
+    "adjustMarginsForEdgeToEdge": "auto"
+  },
+  "plugins": {
+    "CapacitorHttp": { "enabled": true }
+  }
+}
